@@ -375,7 +375,7 @@ function worldIntro(s){
 
 function title(){
  app.innerHTML='';
- app.append(E('h1','','ミステリー＆ダイス 〜創造世界の旅人〜'),E('p','mut','異界の栞に導かれて、探偵コンビとなって様々な創造世界を旅しよう。'));
+ app.append(E('h1','','ミステリー＆ダイス 〜創造世界の旅人〜'),E('p','mut','異界の栞に導かれて、探偵コンビとなって様々な創造世界を旅しよう。'));const heroImg=document.createElement('img');heroImg.src='mystery-dice-ogp.jpg';heroImg.alt='ミステリー＆ダイス 〜創造世界の旅人〜';heroImg.style.cssText='width:100%;height:auto;border-radius:8px;margin:10px 0';app.append(heroImg);
  const pr=E('div','prologue');
  ['異界の栞が、今日も新しい物語を開く。','事件、怪異、不可思議な現象――創造世界ごとに、謎の形は違う。','あなたは探偵。助手と共にnoteクリエイターの創造世界を旅し、証言と物証の食い違いから真実を解き明かす。','ダイスの出目に運はあっても、推理するのはあなた自身だ。','さあ、栞の導く先へ。'].forEach(l=>pr.append(E('div','',l)));
  app.append(pr);
