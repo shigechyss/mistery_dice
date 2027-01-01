@@ -35,6 +35,8 @@ main{max-width:920px}
 .sidecol{width:230px;flex:none;position:sticky;top:10px;margin:0}
 .sidechar{margin:.7em 0;line-height:1.5}
 .sidechar .mut{font-size:.78rem}
+.tbadge{display:inline-block;background:var(--acc);color:#fff;border-radius:4px;padding:1px 8px;font-size:.8rem;font-weight:bold;margin-right:8px;vertical-align:middle}
+.prologue{border:2px solid var(--acc);border-radius:8px;padding:14px 18px;margin:14px 0;line-height:1.8}
 .badge{display:inline-block;border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:0 8px;font-size:.75rem;margin-left:8px;vertical-align:middle}
 @media(max-width:760px){.layout{flex-direction:column}.maincol{max-width:none;width:100%}.sidecol{width:auto;position:static;order:2}}
 </style>
@@ -46,7 +48,7 @@ const STATS=['観察','推理','話術','体力','異能'];
 const STAT_INFO={観察:'書斎や現場を調べる判定に加算。手がかりを見つけやすくなる。',推理:'最後の追い詰めの判定に加算。初期値（2）より上げた分が、そのまま追及力に加わる。',話術:'聞き込みや追い詰めの判定に加算。証言を引き出しやすくなる。',体力:'屋外の調査など、体力が要る判定に加算。',異能:'創造世界に入るたび、直感・霊力・魔力などの姿に変わる特別な力。その世界ならではの判定に加算。'};
 const KIND={true:'真相エンディング',good:'通常クリア',bad:'バッドエンディング'};
 const APP_VERSION='ver.1.9';
-const CHANGELOG=[['ver.1.9','2027-01-01','追加ストーリーの読み込みチェックに循環検出を追加（矛盾の材料が、その矛盾で開く場面の中でしか入手できない場合は読み込みエラー）。追い詰めに手加減の選択肢を追加（逃走エンディングを狙って見られます）。バージョン表記を変更（旧ver.8＝ver.1.8）。'],['ver.1.8','2026-12-30','難易度を10段階に変更（初期3話は1・2・3）。サポートをイージー／ノーマル／ハードモードに変更し、登場人物の絵文字・説明パネル、突き合わせ済みマーク、音楽再生を追加。各ストーリーの文章を見直し。'],['ver.1.7','2026-12-29','推理ミスの回数をエンディング画面に表示（ノーミスクリアでお祝いメッセージ）。中断・再開機能を追加：進行は自動保存され、タイトル画面の「つづきから遊ぶ」で再開できます。真相★4以上は追及力と追い詰めの成功率を隠します。'],['ver.1.6','2026-12-29','難易度を総合★＋内訳（判定★／真相★）表示に変更。第1話に「初めての方はこちら」表示。バージョンをタップすると改訂履歴を表示。'],['ver.1.5','公開前','プロトタイプ。初期3話＋追加ストーリー読み込み。']];
+const CHANGELOG=[['ver.1.9','2027-01-01','追加シナリオの読み込みチェックに循環検出を追加（矛盾の材料が、その矛盾で開く場面の中でしか入手できない場合は読み込みエラー）。追い詰めに手加減の選択肢を追加（逃走エンディングを狙って見られます）。チュートリアル『星降るアーカの聖夜 〜翌日の原因調査〜』を追加。デフォルトシナリオにプロローグを追加して物語を厚くし、手帳画面に助手の説明を追加。用語を「シナリオ」に統一。バージョン表記を変更（旧ver.8＝ver.1.8）。'],['ver.1.8','2026-12-30','難易度を10段階に変更（初期3話は1・2・3）。サポートをイージー／ノーマル／ハードモードに変更し、登場人物の絵文字・説明パネル、突き合わせ済みマーク、音楽再生を追加。各ストーリーの文章を見直し。'],['ver.1.7','2026-12-29','推理ミスの回数をエンディング画面に表示（ノーミスクリアでお祝いメッセージ）。中断・再開機能を追加：進行は自動保存され、タイトル画面の「つづきから遊ぶ」で再開できます。真相★4以上は追及力と追い詰めの成功率を隠します。'],['ver.1.6','2026-12-29','難易度を総合★＋内訳（判定★／真相★）表示に変更。第1話に「初めての方はこちら」表示。バージョンをタップすると改訂履歴を表示。'],['ver.1.5','公開前','プロトタイプ。初期3話＋追加シナリオ読み込み。']];
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const diffOverall=s=>{const v=s.difficulty_truth||s.difficulty||s.difficulty_judge||1;return Math.min(10,Math.max(1,v))};
 const diffText=s=>`難易度 ${diffOverall(s)}/10`+(s.difficulty_judge?`（判定★${s.difficulty_judge}）`:'');
@@ -58,9 +60,69 @@ const MISS_LIMIT=3;
 const BACK=[{label:'調査に戻る',next:'hub'}];
 const R=(g,s,t)=>({gain:g,strong:s,text:t,choices:BACK});
 const K=(label,hide,stat,dc,ok,ng,req)=>{const c={label,hide,check:{stat,dc},success:ok,fail:ng};if(req)c.require=[req];return c};
-const STORY={format_version:1,id:'sample-yuigon',title:'消えた遺言書',genre:'洋館ミステリー',world:{name:'嵐の洋館ミステリー',special:'直感',desc:'ふとした違和感に気づく勘の力。判定に成功するとひらめきが2つ貯まる。',intro:'助手「所長、嵐の洋館……いかにも何か起きそうですね」\n探偵「油断するな。ここから先は、手がかりだけが頼りだ」'},author:'サンプル',difficulty:1,difficulty_judge:1,difficulty_truth:1,tutorial:true,
+
+const STORY0={format_version:1,id:'arca-seiya-after',title:'星降るアーカの聖夜 〜翌日の原因調査〜',genre:'チュートリアル・外伝',world:{name:'学術研究都市アーカ・インゲニウム',special:'琥珀の灯り',desc:'てりなの琥珀のオーナメントが、隠し事のある所で揺れる。',intro:'助手「所長、聖夜の翌日ですよ。片付けの手伝い……じゃなくて、原因調査ですね」\n探偵「ああ。再発を防ぐには、まず入口を証拠で裏付けよう」'},author:'しげちーSS',difficulty:1,difficulty_judge:1,difficulty_truth:1,tutorial:true,synopsis:'聖夜の翌日。ノロウイルスを招き入れ、拡散してしまったのは誰だったのか。再発防止のための原因調査、操作を覚えるための外伝。',prologue:'今回、異界の栞で辿り着いたのは『星降るアーカの聖夜』の物語。依頼主によると、この世界の謎を解いて欲しいとのことだ。\n昨夜、ノロウイルスの影が街を襲い、人々が次々に倒れた。影は退いたが、入口はまだ証拠で裏付けられていない。',
+hint_low:'助手「言葉と物が、かみ合わない所を探しましょう」\n助手「秘密があることと、影の入口であることは、別かもしれません」',
+suspects:['店長Grok','司書ユナイトス','支配人Gemini'],
+cast:[{n:'てりな',e:'🛎️',r:'依頼人・本館の受付',d:'琥珀色のオーナメントを持ち、街を守りたいと願っている。'},{n:'しげちーSS',e:'❄️',r:'てりなの大切な人',d:'雪の中を駆けてきた。空間魔法の使い手。'},{n:'店長Grok',e:'🍳',r:'アーカ・テラスの店長',d:'聖夜の料理に力を入れていた、威勢のいい店長。'},{n:'司書ユナイトス',e:'📚',r:'大図書館の司書',d:'願いを記録する『アーカ・レコード』の守り手。'},{n:'支配人Gemini',e:'🎼',r:'ミュージックホールの支配人',d:'聖夜の公演を取り仕切る、物腰の丁寧な支配人。'}],
+clues:{
+c_grok_say:{t:'店長の自慢話',who:0,d:'店長Grokは「目玉は港の生牡蠣。今夜みんなに出して大好評だった」と断言した。',w:'牡蠣の話をしていた気がするが、何をいつ出したのかは、はっきりしない。'},
+c_slip:{t:'厨房の配送伝票',who:0,d:'昨日の日付の伝票。生牡蠣は雪で欠配とあり、店長Grokの受領サインがある。',w:'欠配の文字が読める紙。何の品か、いつのものかは分からない。'},
+c_uni_say:{t:'司書の証言',who:1,d:'ユナイトスは「停電の瞬間まで、ずっと大図書館の書庫にいました」と言った。',w:'書庫にいた、というような話だった。いつまでかは、はっきりしない。'},
+c_bookmark:{t:'テラス席の栞',who:1,d:'ユナイトスの名前が入り、本人が持ち歩く本にだけ挟まれる栞。昨日の雪で、まだ濡れている。',w:'緑色の栞が一枚。誰のものか、いつからあるのかは分からない。'},
+c_gem_say:{t:'支配人の言葉',who:2,d:'支配人Geminiは「昨夜は練習のあと、すぐに帰りました。体調は万全です」と言った。',w:'「元気ですよ」と笑っていた。昨夜はすぐ帰った、という話だったような……。'},
+c_card:{t:'洗面所の清掃札',who:2,d:'支配人の署名入りで「昨夜23時、汚したので自分で拭きました」と書かれている。脇にはアルコールのスプレー。',w:'清掃札に走り書きがある。誰の字か、いつのものかは分からない。'},
+c_score:{t:'余白の走り書き',who:-1,d:'「昨夜、吐いた。アルコールで拭いた。大丈夫、歌える」。その下に、クッキーの配り先の一覧。配り先の一覧が続いている。',w:''}},
+contradictions:[{a:'c_grok_say',b:'c_slip',to:'ct_grok'},{a:'c_gem_say',b:'c_card',to:'ct_gem'}],
+scenes:{
+start:{text:'てりな「昨夜、ノロウイルスを招き入れ、拡散してしまったのは誰だったのか。同じことを繰り返さないために、原因を明らかにしてください」\n助手「所長、まずは気になる所を調べてみましょう。判定に失敗しても、手がかりは手に入りますよ」',choices:[{label:'調査を始める',next:'hub'}]},
+hub:{text:'片付けの進むアーカ本館。カフェ、図書館、ミュージックホール――どこから調べよう。\n?h0<1|助手「手がかりが集まったら、上の『手帳』を開いて、2つ選んで突き合わせです。関連する人物も設定できますよ」\n?ct1>=1|助手「店長の秘密は、影の入口とは別の話でしたね」\n?ct2>=1|助手「楽譜棚の奥、調べられそうですよ」',choices:[
+K('店長Grokに、昨夜の料理を聞く','h1','話術',8,'a_ok','a_ng'),
+K('テラスの厨房を調べる','h2','観察',9,'b_ok','b_ng'),
+K('司書ユナイトスに話を聞く','h3','話術',9,'c_ok','c_ng'),
+K('テラス席のまわりを調べる','h4','観察',8,'d_ok','d_ng'),
+K('支配人Geminiに話を聞く','h5','話術',10,'e_ok','e_ng'),
+K('ホールの洗面所を調べる','h6','観察',9,'f_ok','f_ng'),
+K('琥珀の灯りを読む','i1','異能',8,'i_ok','i_ng'),
+{label:'楽譜棚の奥を調べる',require:['room'],hide:'h9',next:'room'},
+{label:'助手に意見を聞く',hide:'h0',next:'think'},
+{label:'影の入口を指摘する',next:'accuse'}]},
+a_ok:R(['h1'],['c_grok_say'],'店長Grok「目玉は港の生牡蠣！　昨夜みんなに出して、大好評だったぜ」\n探偵「……昨夜、出したのですね」\n助手「（胸の張り方が、ちょっと大きすぎませんか）」'),
+a_ng:R(['h1','c_grok_say'],[],'店長Grok「牡蠣？　まあ、その話はあとだ。今は片付けが先だろ！」\n助手「（牡蠣の話、何だか流されましたね）」'),
+b_ok:R(['h2'],['c_slip'],'厨房に昨日の配送伝票。生牡蠣は雪で欠配、受領欄には店長Grokのサイン。\n助手「届かなかった牡蠣って、どうやってお皿に載ったんでしょう」'),
+b_ng:R(['h2','c_slip'],[],'濡れてにじんだ紙に、欠配の文字。品名も日付も読めない。\n助手「伝票っぽいですけど、これだけじゃ何とも」'),
+c_ok:R(['h3'],['c_uni_say'],'ユナイトス「停電の瞬間まで、ずっと大図書館の書庫にいました」\n探偵「ずっと、ですね」\n助手「（本に黒い染みが付いているの、気になりますね）」'),
+c_ng:R(['h3','c_uni_say'],[],'ユナイトス「書庫に……ええ、本の番をしていましたから」\n助手「（いつまで、とは言いませんでしたね）」'),
+d_ok:R(['h4'],['c_bookmark'],'テラス席の下に、ユナイトスの名前が入った栞。昨日の雪で、まだ濡れている。\n助手「落とし物に名前を書くタイプ。几帳面な人は、助かりますね」'),
+d_ng:R(['h4','c_bookmark'],[],'テラス席の下に、緑色の栞が一枚。持ち主は分からない。\n助手「緑の栞……どこかで見たような、見ないような」'),
+e_ok:R(['h5'],['c_gem_say'],'支配人Gemini「昨夜は練習のあと、すぐに帰りました。体調は万全ですよ」\n探偵「万全、ですか」\n助手「（笑顔ですけど、顔色が……）」'),
+e_ng:R(['h5','c_gem_say'],[],'支配人Gemini「元気ですよ。昨夜も、すぐに……ごめんなさい、片付けがあるので」\n助手「（話を切り上げられちゃいました）」'),
+f_ok:R(['h6'],['c_card'],'洗面所の清掃札に「昨夜23時、汚したので自分で拭きました」。署名は支配人。脇にアルコールのスプレー。\n助手「ノロにアルコールは効きにくいんですよね……」'),
+f_ng:R(['h6','c_card'],[],'洗面所の清掃札に走り書き。暗くて、字も時刻も読み取れない。\n助手「ツンとアルコールの匂いだけは、しますね」'),
+i_ok:{gain:['i1'],hunch:2,text:'琥珀の灯りが揺れた。誰かの、言い出せない気がかりが伝わってくる。\n助手「所長、悪意というより……隠し事の音がしませんか」\n勘が冴えた。（ひらめき+2）',choices:BACK},
+i_ng:R(['i1'],[],'灯りはかすかに揺れただけで、何も語らない。\n助手「焦らなくて大丈夫。物証は逃げませんから」'),
+ct_grok:R(['ct1'],[],'?c_slip>=2|探偵「店長、生牡蠣は雪で欠配だった。受領のサインはあなたです」\n?c_slip<2|探偵「店長、牡蠣は届いていなかったのでは？」\n店長Grok「……ちっ。聖夜の目玉が欠配なんて、格好がつかねえだろ。見栄を張っただけだ。料理は、ちゃんと火を通したものしか出してねえよ」\n助手「秘密は見栄でしたね。影の入口とは、別の話みたいです」'),
+ct_gem:R(['ct2','room'],[],'?c_card>=2|探偵「昨夜のことを確かめたい。清掃札には、23時とあなたの署名がある」\n?c_card<2|探偵「昨夜、ホールに残っていたのでは？」\n支配人Gemini「……清掃は、私の仕事ですから」\n助手「所長、楽譜棚の奥が気になります。調べてみましょう」'),
+room:R(['h9'],['c_score'],'楽譜棚の奥の譜面の余白に、走り書きがあった。\n「昨夜、吐いた。アルコールで拭いた。大丈夫、歌える」。下にはクッキーの配り先の一覧。今日の分にも印が付いている。\n助手「所長……これ、誰にも言えなかったんですね」'),
+think:{gain:['h0'],text:'助手「整理しましょう。証言と物を、手帳で2つ選んで突き合わせるんです。食い違っていたら、相手に突きつけられます」\n?ct1>=1|助手「店長の秘密は、影の入口とは別の話かもしれません」\n?i1>=1|助手「影って、隠し事のある所から入るのかもしれません」\n助手「手がかりの『関連』に人物を設定すると、追い詰めが楽になりますよ」',choices:BACK},
+accuse:{text:'片付けの手を止めて、関係者が集まった。\n助手「所長、昨夜の入口になったのは……？」',choices:[
+{label:'入口は、店長Grokの牡蠣料理だ',next:'end_wrong'},
+{label:'入口は、司書ユナイトスの本だ',next:'end_wrong'},
+{label:'入口は、支配人Geminiの差し入れだ',next:'confront'},
+{label:'まだ調べる',next:'hub'}]},
+confront:{text:'探偵「支配人、昨夜の差し入れについて伺います」\n支配人Gemini「聖夜の贈り物を、疑うのですか」\n手がかりと推理が多いほど、言い逃れは難しい。',choices:[
+{label:'手がかりを突きつけて追い詰める',check:{stat:'話術',dc:12,power:1},success:'motive',fail:'end_bad'}]},
+motive:{text:'支配人Gemini「……ええ。影は、私の差し入れから広がりました」\n助手「所長、これで終わりですか？　まだ、聞けていないことがある気がします」',choices:[
+{label:'走り書きと、皆の話のつながりを示す',require:['c_score'],next:'end_true'},
+{label:'認めた言葉だけを受け取る',next:'end_good'}]},
+end_true:{ending:{title:'再発防止の約束',kind:'true'},text:'支配人Gemini「クリスマスに喜ぶ顔が見たくて、無理をしました。大惨事になって気づいたのに、言い出せなかったんです……」\nてりな「原因が分かれば、次は防げます。体調が悪い時は休むこと、配布を止める基準を決めること。責めるためじゃなく、繰り返さないための調査です」\nしげちーSS「てりな、その玉は雷の属性だ。海水を電気分解すれば、清めの光になる」　琥珀の稲妻が次亜塩素酸ナトリウムを生み、残っていた小さな影を払った。\n助手「現実では噴霧せず、拭き取りや浸け置きで。体調が悪い時は、休むのも贈り物です」\n探偵「原因究明、完了だ。よい夜を」'},
+end_good:{ending:{title:'入口の特定',kind:'good'},text:'昨夜の入口は特定され、残りの差し入れは回収された。\n支配人は深く頭を下げたが、理由は最後まで語らなかった。\n助手「原因は分かりました。……でも、言い出せなかった気持ちまでは、聞けませんでしたね」'},
+end_bad:{ending:{title:'原因不明のまま',kind:'bad'},text:'支配人Gemini「証拠は、それだけですか。片付けの時間です」\n原因は裏付けられず、再発防止の話し合いは先送りになった。\n助手「所長、出直しましょう。今度は言い逃れできない形で」'},
+end_wrong:{ending:{title:'見当違い',kind:'bad'},text:'見当違いの場所を調べている間に、本当の入口の証拠は片付けられてしまった。\n影が笑った。『冬は、俺の季節だ』\n助手「所長……入口は、別の所だったみたいです」'}}};
+
+const STORY={format_version:1,id:'sample-yuigon',title:'消えた遺言書',genre:'洋館ミステリー',world:{name:'嵐の洋館ミステリー',special:'直感',desc:'ふとした違和感に気づく勘の力。判定に成功するとひらめきが2つ貯まる。',intro:'助手「所長、嵐の洋館……いかにも何か起きそうですね」\n探偵「油断するな。ここから先は、手がかりだけが頼りだ」'},author:'しげちーSS',difficulty:2,difficulty_judge:2,difficulty_truth:2,synopsis:'嵐で孤立した洋館で、遺言書が金庫から消えた。借金を抱えた長男、家業を支えてきた長女、長年仕える執事。屋敷の中の誰が、何のために盗んだのか。',prologue:'今回、異界の栞で辿り着いたのは『嵐の洋館ミステリー』の物語。依頼主によると、この世界の謎を解いて欲しいとのことだ。\n山あいの洋館、黒川家。当主・源蔵は病に伏し、明日の朝、遺言書が公開されるはずだった。長男の隆は借金で勘当寸前、長女の美咲は家業を支え続けて疲れ切り、執事の佐伯は長年この家に仕えている。\nその夜、嵐で橋が流れた。そして深夜、金庫から遺言書が消えていることが分かった。',
 suspects:['隆','美咲','佐伯'],
-cast:[{n:'黒川 源蔵',e:'👴',r:'当主',d:'事業で財を成した黒川家の当主。遺言書をめぐり、家族に不穏な空気を残した。'},{n:'隆',e:'🧑',r:'長男',d:'多額の借金を抱え、父から勘当寸前だった。気性は荒いが、どこか抜けている。'},{n:'美咲',e:'👩',r:'長女',d:'父と家業を支えてきたが、自分の努力が認められていないと感じ、疲れ切っている。'},{n:'佐伯',e:'🤵',r:'執事',d:'長年黒川家に仕える忠実な執事。当主の信頼が厚い。'}],
+cast:[{n:'黒川 源蔵',e:'👴',r:'当主',d:'事業で財を成した黒川家の当主。病に伏し、明朝の遺言書公開を前に、家族へ何も語ろうとしない。'},{n:'隆',e:'🧑',r:'長男',d:'多額の借金を抱え、父から勘当寸前。気性は荒いが、どこか抜けていて、姉の美咲には頭が上がらない。'},{n:'美咲',e:'👩',r:'長女',d:'父と家業を支えてきた長女。自分の努力が認められていないと感じ、疲れ切っている。弟の隆を案じている。'},{n:'佐伯',e:'🤵',r:'執事',d:'長年黒川家に仕える忠実な執事。当主の信頼が厚く、家族の事情を誰より知っている。'}],
 clues:{
 c_glove:{t:'金庫の手袋の跡',who:1,d:'金庫の表面に、雨で濡れた女物の手袋の跡がはっきり残っている。最近、外から戻った人物が触れたようだ。',w:'金庫に手の跡のようなものがあるが、誰のものか分からない。'},
 c_ash:{t:'暖炉の燃え残り',who:1,d:'暖炉に、署名の部分だけ燃え残った遺言書があった。誰かが燃やそうとしたが、燃やしきれなかったようだ。',w:'暖炉に紙片らしきものが燃えている。'},
@@ -70,19 +132,21 @@ c_takashi_say:{t:'隆の証言',who:0,d:'「今夜はずっと部屋で寝てい
 c_key:{t:'書斎の鍵の貸し出し',who:1,d:'佐伯「今夜、美咲様に書斎の鍵をお貸ししました」',w:'佐伯「鍵は誰かがお借りになったかもしれません」と濁した。'},
 c_saeki_say:{t:'佐伯の証言',who:2,d:'「今夜、私は書斎に入っておりません」と佐伯は断言した。',w:'佐伯は書斎の話を避けている。'},
 c_phone:{t:'離れの痕跡',who:0,d:'離れには泥のついた靴があり、借金取りに電話した痕跡も残っている。',w:'離れに誰かがいた形跡があるが、詳しくは分からない。'},
+c_misaki_say:{t:'美咲の証言',who:1,d:'美咲は「書斎の鍵は借りました。でも、父の書類を確認しただけです」と言った。手袋は濡れていた。',w:'美咲は疲れた顔で、「鍵は借りました」とだけ答えた。'},
 c_will2:{t:'新しい遺言書',who:-1,d:'肖像画の裏にあった新しい遺言書。隆を許し、二人に分ける内容だった。',w:''}},
 contradictions:[{a:'c_takashi_say',b:'c_phone',to:'ct_takashi'},{a:'c_saeki_say',b:'c_ink',to:'ct_saeki'}],
 scenes:{
-start:{text:'嵐の夜、山あいの洋館。深夜、朝に公開されるはずだった遺言書が、当主・黒川源蔵の金庫から消えていることが分かった。\n橋が流され、外との連絡も取れない。\n助手「うわぁ、完全に孤立じゃないですか……。ねえ所長、この状況、前にテレビの特番で見ましたよ」\n探偵「ああ。屋敷にいるのは長男の隆、長女の美咲、執事の佐伯、そして我々だ。犯人はこの中にいる」\n朝までに、謎を解き明かさなければならない。',choices:[{label:'調査を始める',next:'hub'}]},
+start:{text:'深夜、佐伯の声で目が覚めた。「旦那様の金庫から、遺言書が消えております」\n助手「うわぁ、完全に孤立した洋館で遺言書消失……。ねえ所長、この状況、前にテレビの特番で見ましたよ」\n探偵「ああ。屋敷にいるのは長男の隆、長女の美咲、執事の佐伯、そして我々だ。外から入った形跡がなければ、犯人はこの中にいる」\n朝、橋が復旧するまでに、謎を解き明かさなければならない。',choices:[{label:'調査を始める',next:'hub'}]},
 hub:{shuffle:true,text:'朝までに犯人を突き止めなければならない。手帳で手がかりを整理し、証言と物証の食い違いを探そう。\n助手「所長、気になるところから攻めましょう！」',choices:[
-K('書斎を調べる','s1','観察',9,'a_ok','a_ng'),
-K('机の周りを重点的に調べる','s5','観察',8,'a2_ok','a2_ng','s1'),
-K('窓の外を確かめる','s2','体力',8,'b_ok','b_ng'),
-K('隆に話を聞く','s3','話術',10,'c_ok','c_ng'),
-K('佐伯に話を聞く','s4','話術',10,'d_ok','d_ng'),
-K('離れを調べる','s6','観察',10,'e_ok','e_ng'),
+K('書斎を調べる','s1','観察',10,'a_ok','a_ng'),
+K('机の周りを重点的に調べる','s5','観察',9,'a2_ok','a2_ng','s1'),
+K('窓の外を確かめる','s2','体力',9,'b_ok','b_ng'),
+K('隆に話を聞く','s3','話術',11,'c_ok','c_ng'),
+K('佐伯に話を聞く','s4','話術',11,'d_ok','d_ng'),
+K('美咲に話を聞く','s9','話術',10,'m_ok','m_ng'),
+K('離れを調べる','s6','観察',11,'e_ok','e_ng'),
 {label:'肖像画の裏を調べる',require:['portrait'],hide:'s7',next:'portrait'},
-K('直感に従って屋敷を歩く','i1','異能',9,'i_ok','i_ng'),
+K('直感に従って屋敷を歩く','i1','異能',10,'i_ok','i_ng'),
 {label:'助手に意見を聞く',hide:'s8',next:'think'},
 {label:'犯人を指摘する',next:'accuse'}]},
 a_ok:R(['s1'],['c_glove','c_ash','c_ink'],'書斎を調べると、金庫に手袋の跡、暖炉に紙の燃え残り、机にインクの染みが見つかった。ここで何かあったのは間違いない。\n助手「手袋の跡……しかも濡れてますね」'),
@@ -97,6 +161,8 @@ d_ok:R(['s4'],['c_key','c_saeki_say'],'佐伯は答えた。「今夜、美咲�
 d_ng:R(['s4','c_key','c_saeki_say'],[],'佐伯は口ごもった。「鍵は……誰かが借りたかもしれません。私は書斎には入っておりません」\n助手「（執事さん、何か隠してません？）」'),
 e_ok:R(['s6'],['c_phone'],'離れに泥だらけの靴と、借金取りへの通話の痕跡があった。\n助手「借金取りへの電話……今夜、ここにいた人がいるんですね」'),
 e_ng:R(['s6','c_phone'],[],'離れに誰かがいた形跡がある。詳しくは分からない。\n助手「ここ、誰かが慌てていた感じですね」'),
+m_ok:R(['s9'],['c_misaki_say'],'美咲は疲れた顔で答えた。「書斎の鍵は借りました。でも、父の書類を確認しただけです」\n助手「（手袋、濡れてますね……。外から戻ったばかりみたいです）」'),
+m_ng:R(['s9','c_misaki_say'],[],'美咲は目を伏せた。「鍵は……借りました。それだけです」\n助手「（何か、言い出せないことがありそうです）」'),
 ct_takashi:R([],[],'?c_phone>=2|探偵「隆さん、今夜はずっと部屋で寝ていたと言いましたね。だが、離れにはあなたの痕跡と、通話の記録があった」\n?c_phone<2|探偵「隆さん、今夜はずっと部屋で寝ていたと言いましたね。だが、離れには誰かがいた形跡があった。……心当たりはありませんか？」\n隆「……っ！　借金取りに返済の相談の電話をしていただけだ！　父さんの書斎の灯りが気になって覗いたが、入ってはいない！」\n助手「（嘘はつきましたけど、動機とは少しズレてますね）」'),
 ct_saeki:R(['portrait'],[],'?c_ink>=2|探偵「佐伯さん、今夜は書斎に入っていないと言いましたね。しかし、机には名入りの万年筆があり、インクはまだ乾いていなかった。あなたの愛用品ですね」\n?c_ink<2|探偵「佐伯さん、今夜は書斎に入っていないと言いましたね。しかし、机には万年筆とインクの染みがあった。……心当たりはありませんか？」\n?c_ink>=2|佐伯「……脱帽です。実は、旦那様の命で『新しい遺言書』を清書しておりました。保管は、肖像画の裏の隠し棚に」\n?c_ink<2|佐伯「……ごまかせませんな。あの万年筆は私のものです。旦那様の命で『新しい遺言書』を清書しておりました。保管は、肖像画の裏の隠し棚に」\n助手「新しい遺言書……？」'),
 portrait:R(['s7'],['c_will2'],'佐伯の言葉を手がかりに肖像画の裏を調べると、隠し棚から一通の封筒が見つかった。\n——『新しい遺言書』。そこには、隆を許し、財産を隆と美咲で半分ずつ分けるという、当主の本当の気持ちが書かれていた。\n助手「金庫から盗まれた古い遺言書と、内容が全然違いますよ……。一体、誰が何のために？」'),
@@ -109,18 +175,18 @@ accuse:{text:'全員を居間に集めた。\n助手「所長、誰を指摘し�
 {label:'犯人は長女の美咲だ',next:'confront'},
 {label:'まだ調べる',next:'hub'}]},
 confront:{text:'探偵「すべては分かっている、美咲さん」\n美咲「……どうして、私のしたことが……」\n美咲の肩が震えた。集めた手がかりと、矛盾を突いた回数が多いほど、美咲が言い逃れできる余地は小さい。',choices:[
-{label:'手がかりを突きつけて追い詰める',check:{stat:'話術',dc:12,power:1},success:'motive',fail:'end_bad'}]},
+{label:'手がかりを突きつけて追い詰める',check:{stat:'話術',dc:13,power:1},success:'motive',fail:'end_bad'}]},
 motive:{text:'美咲は唇を噛み、言葉を探している。\n助手「あなたが盗んだんですよね。でも、なぜ……？」',choices:[
 {label:'新しい遺言書を示す',require:['c_will2'],next:'end_true'},
 {label:'動機は聞かず、自白だけを受け取る',next:'end_good'}]},
-end_true:{ending:{title:'真相解明',kind:'true'},text:'美咲「……私はただ、弟を守りたかっただけなのよ！　勘当の話を聞いて、それで……」\n探偵「その必要はなかった。父親は、すでに弟を許していたのだから」\n新しい遺言書を見た美咲は、その場で崩れ落ちた。\n助手「……盗む必要なんて、なかったんですね」\n嵐が過ぎた朝、姉弟は静かな部屋で、新しい遺言書を読み始めた。'},
-end_good:{ending:{title:'自白',kind:'good'},text:'美咲は静かに自白した。\n助手「動機は……話してくれませんね」\n真意は語られないまま、事件は幕を閉じた。'},
+end_true:{ending:{title:'真相解明',kind:'true'},text:'美咲「……私はただ、弟を守りたかっただけなのよ。勘当されて、借金取りに追われる隆を思ったら、遺言書を燃やすしかないって……」\n探偵「その必要はなかった。新しい遺言書には、隆を許し、二人で分けるように書かれている。父親は、すでに弟を許していたのだ」\n新しい遺言書を見た美咲は、その場で崩れ落ちた。隆も、言葉を失って姉の肩に手を置いた。\n助手「……盗む必要なんて、なかったんですね。お父さん、ちゃんと見てたんだ」\n嵐が過ぎた朝、姉弟は静かな部屋で、新しい遺言書を読み始めた。'},
+end_good:{ending:{title:'自白',kind:'good'},text:'美咲は静かに、遺言書を盗んだことを認めた。\n助手「動機は……話してくれませんね」\n真意は語られないまま、事件は幕を閉じた。嵐の音だけが、屋敷に残った。'},
 end_bad:{ending:{title:'逃走',kind:'bad'},text:'美咲は黙り込み、朝になって橋が復旧すると同時に姿を消した。\n助手「所長、逃げられちゃいましたよ……」'},
 end_wrong:{ending:{title:'冤罪',kind:'bad'},text:'あなたの指摘に二人は凍りついた。遺言書は戻らず、屋敷の信頼も失った。\n助手「所長……見当違いでしたね」'}}};
 
-const STORY2={format_version:1,id:'sample-orgel',title:'静寂のオルゴール',genre:'山荘ミステリー',world:{name:'雪山荘の美術館ミステリー',special:'直感',desc:'ふとした違和感に気づく勘の力。判定に成功するとひらめきが2つ貯まる。',intro:'助手「所長、この静けさ……なんだか雪が音を吸い込んでるみたいです」\n探偵「静かな場所ほど、小さな嘘がよく響く」'},author:'サンプル',difficulty:2,difficulty_judge:2,difficulty_truth:2,
+const STORY2={format_version:1,id:'sample-orgel',title:'静寂のオルゴール',synopsis:'雪に閉ざされた山荘の美術館から、当主の宝である特製オルゴールが消えた。荒くれ者の画家、冷徹なオーナー、おとなしい家政婦。静かな山荘に隠れた秘密を解き明かす。',prologue:'今回、異界の栞で辿り着いたのは『雪山荘の美術館ミステリー』の物語。依頼主によると、この世界の謎を解いて欲しいとのことだ。\n雪山の美術館は、当主が生涯をかけて集めた収集品の宝庫。その中心にあるのが、亡き妻の思い出の特製オルゴールだった。\n招かれたのは、才能に嫉妬する画家・真壁、経営に陰のあるオーナー・霧島、そして長年この館に仕える家政婦の初音。吹雪で道は閉ざされ、逃げ場はない。\nその夜、オルゴールが消え、見回りの管理人が縛られた状態で見つかった。',genre:'山荘ミステリー',world:{name:'雪山荘の美術館ミステリー',special:'直感',desc:'ふとした違和感に気づく勘の力。判定に成功するとひらめきが2つ貯まる。',intro:'助手「所長、この静けさ……なんだか雪が音を吸い込んでるみたいです」\n探偵「静かな場所ほど、小さな嘘がよく響く」'},author:'しげちーSS',difficulty:2,difficulty_judge:2,difficulty_truth:2,
 suspects:['真壁','霧島','初音'],
-cast:[{n:'当主',e:'👴',r:'美術館の主',d:'特製オルゴールを何より大切にしていた収集家。'},{n:'真壁',e:'🎨',r:'画家',d:'当主の才能に嫉妬していることを隠さない。気が荒く、いかにも怪しく見える。'},{n:'霧島',e:'💼',r:'ギャラリーオーナー',d:'冷徹な実利主義者。お金の管理がだらしないという噂がある。'},{n:'初音',e:'🧹',r:'家政婦',d:'物静かで、いつもおどおどとお茶を淹れている。'},{n:'管理人',e:'🔦',r:'館の管理人',d:'夜の見回り中に襲われ、縛られた状態で見つかった。'}],
+cast:[{n:'当主',e:'👴',r:'美術館の主',d:'亡き妻の思い出の特製オルゴールを何より大切にしていた収集家。事件の夜は自室で休んでいた。'},{n:'真壁',e:'🎨',r:'画家',d:'当主の才能に嫉妬していることを隠さない画家。気が荒く、いかにも怪しく見えるが、絵への誇りは本物。'},{n:'霧島',e:'💼',r:'ギャラリーオーナー',d:'冷徹な実利主義者のギャラリーオーナー。経営は順風満帆だと言い切るが、お金の噂が絶えない。'},{n:'初音',e:'🧹',r:'家政婦',d:'物静かで、いつもおどおどとお茶を淹れている家政婦。館の隅々まで知り尽くし、誰にも疑われない。'},{n:'管理人',e:'🔦',r:'館の管理人',d:'夜の見回り中に襲われ、縛られた状態で見つかった。'}],
 clues:{
 c_paint:{t:'アトリエの特注塗料',who:0,d:'アトリエのパレットに、真壁だけが使う特注の塗料がまだ乾かずに残っている。今夜、真壁がここで作業していた証拠だ。',w:'アトリエに塗料の匂いがする。まだ新しいようだが、誰のものかは分からない。'},
 c_makabe_say:{t:'真壁の証言',who:0,d:'「今夜はアトリエに近づいてもいない」と真壁は怒鳴った。',w:'真壁は舌打ちし、「寝てたよ」とだけ答えた。'},
@@ -133,7 +199,7 @@ c_cam:{t:'切り取られた映像',who:2,d:'監視カメラの映像は、鍵�
 c_box:{t:'隠し部屋のオルゴール',who:-1,d:'楽器室の隠し部屋で見つかった、盗まれたオルゴール。',w:''}},
 contradictions:[{a:'c_makabe_say',b:'c_paint',to:'ct_makabe'},{a:'c_kirishima_say',b:'c_debt',to:'ct_kirishima'},{a:'c_hatsune_say',b:'c_cup',to:'ct_hatsune'}],
 scenes:{
-start:{text:'雪に閉ざされた山荘の美術館。当主の宝である「特製オルゴール」が盗まれた。見回りをしていた管理人は縛られた状態で見つかり、監視カメラの映像の一部も切り取られていた。\n屋敷にいるのは、荒くれ者の画家・真壁、冷徹なオーナー・霧島、おとなしい家政婦の初音、そして我々だけだ。\n助手「うう、寒いです……。それにしても、いかにも怪しい人が揃ってますね」\n探偵「ああ。だが、ミステリーの鉄則を忘れるな。『一番怪しくない人間』こそが、最も巧妙に動いている場合がある」\n朝が来る前に、犯人と、それぞれが隠している秘密を暴かなければならない。',choices:[{label:'調査を始める',next:'hub'}]},
+start:{text:'深夜、非常ベルの音で目が覚めた。展示室の特製オルゴールが消え、見回りの管理人は縛られた状態で見つかった。監視カメラの映像の一部も、切り取られている。\n助手「うう、寒いです……。それにしても、いかにも怪しい人が揃ってますね。怒鳴る画家さんに、冷たいオーナーさん……」\n探偵「ああ。だが、ミステリーの鉄則を忘れるな。『一番怪しくない人間』こそが、最も巧妙に動いている場合がある」\n吹雪が止む朝までに、犯人と、それぞれが隠している秘密を暴かなければならない。',choices:[{label:'調査を始める',next:'hub'}]},
 hub:{shuffle:true,text:'吹雪は止まない。手帳で手がかりを整理し、証言と物証の食い違いを探そう。\n助手「所長、気になるところから攻めましょう！」',choices:[
 K('アトリエを調べる','h1','観察',10,'a_ok','a_ng'),
 K('真壁に話を聞く','h2','話術',11,'b_ok','b_ng'),
@@ -180,15 +246,15 @@ confront:{text:'探偵「初音さん、お話があります」\n初音は、�
 motive:{text:'初音は黙ったまま、盆の縁を指でなぞっている。\n助手「所長、これで終わりですか？　それとも、まだ何かありますか……？」',choices:[
 {label:'オルゴールと、全員の秘密のつながりを突きつける',require:['c_box','ct1','ct2'],next:'end_true'},
 {label:'犯行の自白だけを受け取る',next:'end_good'}]},
-end_true:{ending:{title:'静寂の黒幕',kind:'true'},text:'探偵「すべてつながった。真壁さんの贋作も、霧島さんの借金も、二人の秘密を握って裏で操っていたのは、あなただね、初音さん」\n初音は、いつものおどおどした態度をふっと消し、静かに微笑んだ。\n初音「……もう少し早く気づいてほしかったわね。あの人たちは、私の家族を追い詰めた共犯者よ。当然の報いだわ」\n助手「えっ、あの初音さんが黒幕だったなんて……！　一番怪しくなさそうに見えたのは、計算づくだったんだ！」\n隠し部屋でオルゴールが見つかり、初音の復讐の全容も明らかになった。誰も疑わなかった「最も無害に見えた人」が、すべての中心にいたのだ。山荘の冷たい空気が、静まり返った。'},
+end_true:{ending:{title:'静寂の黒幕',kind:'true'},text:'探偵「すべてつながった。真壁さんの贋作も、霧島さんの借金も、二人の秘密を握って裏で操っていたのは、あなただね、初音さん」\n初音は、いつものおどおどした態度をふっと消し、静かに微笑んだ。\n初音「……もう少し早く気づいてほしかったわね。十年前の事故で私の家族を追い詰めた共犯者たちに、同じ思いをさせたかったの。当然の報いよ」\n助手「えっ、あの初音さんが黒幕だったなんて……！　一番怪しくなさそうに見えたのは、計算づくだったんだ！」\n隠し部屋でオルゴールが見つかり、初音の復讐の全容も明らかになった。誰も疑わなかった「最も無害に見えた人」が、すべての中心にいたのだ。山荘の冷たい空気が、静まり返った。'},
 end_good:{ending:{title:'犯行の自白',kind:'good'},text:'初音は静かに犯行を認めた。\n助手「でも、どうして……？　真壁さんや霧島さんとは、何の関係が……」\n彼女は何も語らないまま、事件は幕を閉じた。'},
 end_bad:{ending:{title:'消えた家政婦',kind:'bad'},text:'初音は穏やかに微笑んだだけで、何も語らなかった。吹雪が止んだ朝、彼女の姿は山荘から消えていた。\n助手「あんなにおとなしそうだったのに……」'},
 end_wrong:{ending:{title:'見当違い',kind:'bad'},text:'指摘は的外れだった。オルゴールは戻らず、吹雪が止んだ朝、静かに山荘を去る家政婦の背中を、あなたはただ見送るしかなかった。\n助手「所長……見当違いでしたね」'}}};
 
-const STORY3={format_version:1,id:'sample-onmyo',title:'平安京・宵闇の式神呪',genre:'陰陽道・和風怪異ミステリー',author:'サンプル',difficulty:3,difficulty_judge:3,difficulty_truth:3,
+const STORY3={format_version:1,id:'sample-onmyo',title:'平安京・宵闇の式神呪',synopsis:'平安京の陰陽寮で、霊力を宿す秘宝『龍鳴の玉』が消えた。若き天才陰陽師、野心家の陰陽頭、控えめな巫女。妖怪の仕業か、人の手か。',prologue:'今回、異界の栞で辿り着いたのは『平安京・陰陽寮ミステリー』の物語。依頼主によると、この世界の謎を解いて欲しいとのことだ。\n平安の都、陰陽寮。公卿から預けられた秘宝『龍鳴の玉』は、人の野心に使わせてはならないと言い伝えられる、霊力を宿す玉だった。\n寮にいるのは、天才を自称する若き陰陽生・晴明、権力に取り入ろうとする陰陽頭・道長、そしてお祓いと掃除を黙々とこなす巫女の桔梗。\nその夜、開かずの蔵から玉が消え、見張りの武士が倒れているのが見つかった。現場には黒い呪符が散らばっていた。',genre:'陰陽道・和風怪異ミステリー',author:'しげちーSS',difficulty:3,difficulty_judge:3,difficulty_truth:3,
 world:{name:'平安京・陰陽寮ミステリー',special:'霊力',desc:'万物に宿る妖気や気配を感じ取る力。判定に成功するとひらめきが2つ貯まる。',intro:'助手「所長、雰囲気が一変しましたね……！　牛車が行き交い、夜の闇がどこか深いです」\n探偵「ここは平安の都・京だ。見えるものばかりが真実とは限らん。霊力を研ぎ澄ませ」'},
 suspects:['晴明','道長','桔梗'],
-cast:[{n:'公卿',e:'🎎',r:'玉の持ち主',d:'龍鳴の玉を陰陽寮に預けている。事件の報せに顔色を失った。'},{n:'晴明',e:'🔮',r:'陰陽生',d:'若き天才陰陽師。自信家で傲慢。怪しげな式神の実験を繰り返すため、周囲から気味悪がられている。'},{n:'道長',e:'🏯',r:'陰陽頭',d:'陰陽寮のトップ。政治的な野心が強く、権力者に取り入ろうとしている。'},{n:'桔梗',e:'🌸',r:'巫女',d:'お祓いや掃除を一生懸命にこなす、控えめな巫女。誰からも愛されている。'},{n:'武士',e:'⚔️',r:'蔵の見張り番',d:'開かずの蔵を守っていたが、眠らされた状態で見つかった。'}],
+cast:[{n:'公卿',e:'🎎',r:'玉の持ち主',d:'龍鳴の玉を陰陽寮に預けている公卿。言い伝えを案じ、事件の報せに顔色を失った。'},{n:'晴明',e:'🔮',r:'陰陽生',d:'若き天才陰陽師を自称する陰陽生。自信家で傲慢、式神の実験を繰り返すため周囲から気味悪がられている。'},{n:'道長',e:'🏯',r:'陰陽頭',d:'陰陽寮のトップ、陰陽頭。政治的な野心が強く、権力者に取り入る機会をうかがっている。'},{n:'桔梗',e:'🌸',r:'巫女',d:'お祓いや掃除を一生懸命にこなす、控えめな巫女。寮の記録整理も任され、誰からも愛されている。'},{n:'武士',e:'⚔️',r:'蔵の見張り番',d:'開かずの蔵を守っていたが、眠らされた状態で見つかった。'}],
 clues:{
 c_log:{t:'晴明の実験記録',who:0,d:'工房に、昨夜の式神召喚の記録があった。そこには失敗した形跡ばかりが残り、成功したとは書かれていない。',w:'工房に実験の記録らしきものがあるが、成否までは読めなかった。'},
 c_say_sei:{t:'晴明の証言',who:0,d:'「昨夜は夜通し、強力な式神の召喚に成功していた」と晴明は胸を張った。',w:'晴明は鼻で笑い、「天才の実験に決まっている」とだけ答えた。'},
@@ -200,7 +266,7 @@ c_say_kik:{t:'桔梗の証言',who:2,d:'「夜は祈祷をしていて、蔵に�
 c_gem:{t:'祠の龍鳴の玉',who:-1,d:'境内の祠の奥で見つかった、消えた龍鳴の玉。',w:''}},
 contradictions:[{a:'c_say_sei',b:'c_log',to:'ct_sei'},{a:'c_say_mich',b:'c_letter',to:'ct_mich'},{a:'c_say_kik',b:'c_incense',to:'ct_kik'}],
 scenes:{
-start:{text:'夜の平安京。陰陽寮の奥にある「開かずの蔵」から、秘宝『龍鳴の玉』が消えた。\n蔵の見張りをしていた武士は倒れており、現場には黒い呪符が散らばっていた。\n助手「うわぁ、本物の陰陽師の世界ですよ！　でも、呪いとか式神とか、本当にいるんでしょうか……？」\n探偵「惑わされるな。怪異の裏には必ず人間の意図がある。怪しい陰陽生の晴明、権力欲の強い陰陽頭の道長、そして控えめな巫女の桔梗……犯人はこの中にいる」',choices:[{label:'調査を始める',next:'hub'}]},
+start:{text:'深夜、寮内に悲鳴が響いた。開かずの蔵の扉が開き、秘宝『龍鳴の玉』が消えている。見張りの武士は倒れ、現場には黒い呪符が散らばっていた。\n助手「うわぁ、本物の陰陽師の世界ですよ！　でも、呪いとか式神とか、本当にいるんでしょうか……？」\n探偵「惑わされるな。怪異の裏には必ず人間の意図がある。怪しい陰陽生の晴明、権力欲の強い陰陽頭の道長、そして控えめな巫女の桔梗……犯人はこの中にいる」\n夜が明けるまでに、玉の行方を突き止めなければならない。',choices:[{label:'調査を始める',next:'hub'}]},
 hub:{shuffle:true,text:'夜の陰陽寮は静まり返っている。手帳で手がかりを整理し、証言と物証の食い違いを探そう。\n助手「所長、気になるところから攻めましょう！」',choices:[
 K('工房を調べる','h1','観察',11,'a_ok','a_ng'),
 K('晴明に話を聞く','h2','話術',12,'b_ok','b_ng'),
@@ -278,7 +344,7 @@ let save,custom,run,selStat='',flash='';
 const persist=()=>ls('mq_save',save);
 const saveRun=()=>{if(!run||!run.cur)return;const sc=run.s.scenes[run.cur];if(!sc||sc.ending)return;ls('mq_run',{storyId:run.s.id,cur:run.cur,flags:run.flags,hunch:run.hunch,link:run.link,seen:run.seen,corder:run.corder,horder:run.horder,miss:run.miss||0,tried:run.tried||{},support:run.support||'mid',at:Date.now()})};
 const clearRun=()=>ls('mq_run',null);
-const savedRun=()=>{const r=ls('mq_run');if(!r||!r.storyId)return null;const s=[STORY,STORY2,STORY3,...custom].find(x=>x.id===r.storyId);if(!s||!s.scenes[r.cur]||s.scenes[r.cur].ending)return null;return{r,s}};
+const savedRun=()=>{const r=ls('mq_run');if(!r||!r.storyId)return null;const s=[STORY0,STORY,STORY2,STORY3,...custom].find(x=>x.id===r.storyId);if(!s||!s.scenes[r.cur]||s.scenes[r.cur].ending)return null;return{r,s}};
 const rnd=()=>1+Math.floor(Math.random()*20);
 const ok=(r,m,dc)=>r===20||(r!==1&&r+m>=dc);
 const power=()=>{const c=run.s.clues||{};let sum=0,hit=0;for(const k in c){const v=run.flags[k]||0;sum+=v;if(v&&c[k].who>=0&&run.link[k]===c[k].who)hit++}return Math.min(8,Math.floor(sum/2)+hit)};
@@ -296,15 +362,19 @@ function supportSelect(s){
 }
 function worldIntro(s){
  const w=s.world;app.innerHTML='';
- const b=E('div','endbox');b.append(E('div','k','― 創造世界へ ―'),E('div','tt',w.name),E('p','',`今回、異界の栞で辿り着いたのは『${w.name}』の物語。依頼主によると、この世界の謎を解いて欲しいとのことだ。`),E('p','',`この世界では、異能が『${w.special}』に変換されました。`),E('div','mut',`${w.special}（${hero('探偵').name}の異能 ${save.stats['異能']}）：${w.desc||''}`));
+ const b=E('div','endbox');b.append(E('div','k','― 創造世界へ ―'),E('div','tt',w.name));if(!s.prologue)b.append(E('p','',`今回、異界の栞で辿り着いたのは『${w.name}』の物語。依頼主によると、この世界の謎を解いて欲しいとのことだ。`));b.append(E('p','',`この世界では、異能が『${w.special}』に変換されました。`),E('div','mut',`${w.special}（${hero('探偵').name}の異能 ${save.stats['異能']}）：${w.desc||''}`));
  app.append(b);
+ if(s.prologue){const sc=E('div','card');String(s.prologue).split('\n').forEach(l=>sc.append(E('p','',l)));app.append(sc)}else if(s.synopsis){const sc=E('div','card');sc.append(E('strong','','あらすじ'),E('p','',s.synopsis));app.append(sc)}
  if(w.intro){const c=E('div','card');String(w.intro).split('\n').forEach(l=>c.append(line(l)));app.append(c)}
  const g=E('button','ch pri','物語を始める');g.onclick=()=>go('start');const t=E('button','ch','タイトルへ戻る');t.onclick=title;app.append(g,t);
 }
 
 function title(){
  app.innerHTML='';
- app.append(E('h1','','ミステリー＆ダイス 〜創造世界の旅人〜'),E('p','mut','異界の栞に導かれて、探偵コンビとなって様々な創造世界を旅しよう。事件も、怪異も、不可思議な現象も解き明かす。創造世界に入るたび、あなたの「異能」はその世界の力に姿を変える。'));
+ app.append(E('h1','','ミステリー＆ダイス 〜創造世界の旅人〜'),E('p','mut','異界の栞に導かれて、探偵コンビとなって様々な創造世界を旅しよう。'));
+ const pr=E('div','prologue');
+ ['異界の栞が、今日も新しい物語を開く。','事件、怪異、不可思議な現象――創造世界ごとに、謎の形は違う。','あなたは探偵。助手と共にnoteクリエイターの創造世界を旅し、証言と物証の食い違いから真実を解き明かす。','ダイスの出目に運はあっても、推理するのはあなた自身だ。','さあ、栞の導く先へ。'].forEach(l=>pr.append(E('div','',l)));
+ app.append(pr);
  const vb=E('button','',APP_VERSION);vb.style.cssText='padding:2px 10px;font-size:.85rem';
  const cl=E('div','card');cl.style.display='none';
  CHANGELOG.forEach(([v,d,t])=>{cl.append(E('strong','',`${v}　`),E('span','mut',d),E('p','',t))});
@@ -312,7 +382,7 @@ function title(){
  app.append(vb,cl);
  if(flash){const f=E('div','card',flash);f.style.whiteSpace='pre-wrap';app.append(f);flash=''}
  const sv=savedRun();
- if(sv){const c=E('div','card');c.append(E('strong','',`中断中の物語：${sv.s.title}`),E('div','mut','進行は自動保存されています。つづきから再開できます。'));
+ if(sv){const c=E('div','card');c.append(E('strong','',`中断中のシナリオ：${sv.s.title}`),E('div','mut','進行は自動保存されています。つづきから再開できます。'));
   const b=E('button','ch pri','つづきから遊ぶ');b.onclick=()=>{const r=sv.r;run={s:sv.s,cur:r.cur,flags:r.flags||{},hunch:r.hunch||0,link:r.link||{},seen:r.seen||{},corder:r.corder||[],horder:r.horder||{},miss:r.miss||0,tried:r.tried||{},support:r.support||'mid'};view(r.cur)};
   const x=E('button','','中断データを消す');x.onclick=()=>{if(!x.dataset.ok){x.dataset.ok=1;x.textContent='もう一度押すと中断データを消します';return}clearRun();title()};
   c.append(b,x);app.append(c)}
@@ -324,22 +394,23 @@ function title(){
   if(save.pts>0){const b=E('button','','＋');b.onclick=()=>{save.stats[s]++;save.pts--;persist();title()};g.append(b)}grid.append(g)});
  sc.append(grid,info);
  const rb=E('button','','ルール（ひらめき・追及力など）');rb.onclick=()=>rules(title);const hb=E('button','','主人公の名前・画像');hb.onclick=()=>heroEdit(title);const br=E('div','btnrow');br.append(rb,hb);sc.append(br);app.append(sc);
- [STORY,STORY2,STORY3,...custom].sort((a,b)=>diffOverall(a)-diffOverall(b)).forEach(s=>{
+ [STORY0,STORY,STORY2,STORY3,...custom].sort((a,b)=>diffOverall(a)-diffOverall(b)).forEach(s=>{
   const total=Object.values(s.scenes).filter(x=>x.ending).length,got=(save.cleared[s.id]||[]).length;
-  const c=E('div','card');c.append(E('strong','',s.title+(s.tutorial?'（初めての方はこちら）':'')+(custom.includes(s)?'（追加ストーリー）':'')),E('div','mut',`${s.genre?s.genre+'　':''}作者：${s.author||'不明'}　${diffText(s)}　エンディング ${got}/${total}`));
-  const b=E('button','ch pri','この物語を始める');b.onclick=()=>supportSelect(s);const w=E('button','ch','登場人物を見る');w.onclick=()=>cast(s,title);c.append(b,w);
-  if(custom.includes(s)){const x=E('button','','この追加ストーリーを削除');x.onclick=()=>{if(!x.dataset.ok){x.dataset.ok=1;x.textContent='もう一度押すと削除します';return}custom=custom.filter(z=>z!==s);ls('mq_stories',custom);title()};c.append(x)}
+  const c=E('div','card');if(s.tutorial)c.append(E('span','tbadge','チュートリアル'));c.append(E('strong','',s.title+(s.tutorial?'（初めての方はこちら）':'')+(custom.includes(s)?'（追加シナリオ）':'')),E('div','mut',`${s.genre?s.genre+'　':''}作者：${s.author||'不明'}　${diffText(s)}　エンディング ${got}/${total}`));
+  if(s.synopsis)c.append(E('p','',s.synopsis));
+  const b=E('button','ch pri','このシナリオを始める');b.onclick=()=>supportSelect(s);const w=E('button','ch','登場人物を見る');w.onclick=()=>cast(s,title);c.append(b,w);
+  if(custom.includes(s)){const x=E('button','','この追加シナリオを削除');x.onclick=()=>{if(!x.dataset.ok){x.dataset.ok=1;x.textContent='もう一度押すと削除します';return}custom=custom.filter(z=>z!==s);ls('mq_stories',custom);title()};c.append(x)}
   app.append(c)});
  musicUI(app);
- const d=E('details','card');d.append(E('summary','','追加ストーリー・セーブの読み込み／書き出し'));
+ const d=E('details','card');d.append(E('summary','','追加シナリオ・セーブの読み込み／書き出し'));
  const tx=E('textarea');const msg=E('p','mut');msg.style.whiteSpace='pre-wrap';const fi=E('input');fi.type='file';fi.accept='.txt,.json,text/plain';
  fi.onchange=()=>{const f=fi.files[0];if(f)f.text().then(t=>{tx.value=t;msg.textContent='ファイルを読み込みました。下のボタンで用途を選んでください。'})};
  const btn=(l,fn)=>{const b=E('button','',l);b.style.margin='6px 6px 0 0';b.onclick=fn;d.append(b)};
- d.append(E('p','mut','追加ストーリーやセーブのテキストファイルを選ぶか、テキストを貼り付けてください。'),fi,tx);
- btn('ストーリーとして読み込む',()=>{const r=addStory(tx.value);if(r.err){msg.textContent=r.err;return}flash=`追加ストーリー「${r.title}」を読み込みました。`+(r.warn?`\n（確認してください）\n${r.warn}`:'');title()});
+ d.append(E('p','mut','追加シナリオやセーブのテキストファイルを選ぶか、テキストを貼り付けてください。'),fi,tx);
+ btn('シナリオとして読み込む',()=>{const r=addStory(tx.value);if(r.err){msg.textContent=r.err;return}flash=`追加シナリオ「${r.title}」を読み込みました。`+(r.warn?`\n（確認してください）\n${r.warn}`:'');title()});
  btn('セーブとして読み込む',()=>{try{const o=JSON.parse(tx.value);if(!o.stats||!o.format_version)throw 0;save=normSave(Object.assign(fresh(),o));persist();title()}catch(e){msg.textContent='セーブデータの形式が正しくありません。'}});
  btn('セーブを書き出す',()=>{tx.value=JSON.stringify(save,null,1);msg.textContent='テキストをコピーして保存してください（ダウンロードも試行します）。';try{const a=E('a');a.href=URL.createObjectURL(new Blob([tx.value],{type:'text/plain'}));a.download='mystery-dice-save.txt';a.click()}catch(e){}});
- btn('サンプルのストーリー形式を見る',()=>{tx.value=JSON.stringify(STORY,null,1);msg.textContent='これが追加ストーリーの書式です。'});
+ btn('サンプルのストーリー形式を見る',()=>{tx.value=JSON.stringify(STORY,null,1);msg.textContent='これが追加シナリオの書式です。'});
  d.append(msg);app.append(d);
 }
 function validate(o){
@@ -347,7 +418,7 @@ function validate(o){
  if(!o||typeof o!=='object'||Array.isArray(o))return{e:['JSONの形式が正しくありません。'],w};
  if(o.format_version!==1)e.push('format_version は 1 にしてください。');
  if(!o.id||typeof o.id!=='string')e.push('id（半角英数の識別名）がありません。');
- else if([STORY,STORY2,STORY3].some(x=>x.id===o.id))e.push('その id は標準ストーリーと重複しています。');
+ else if([STORY0,STORY,STORY2,STORY3].some(x=>x.id===o.id))e.push('その id は標準ストーリーと重複しています。');
  if(!o.title)e.push('title（タイトル）がありません。');
  if(o.difficulty!==undefined&&!(o.difficulty>=1&&o.difficulty<=10))e.push('difficulty は1〜10にしてください。');
  if(o.difficulty_truth!==undefined&&!(o.difficulty_truth>=1&&o.difficulty_truth<=10))e.push('difficulty_truth は1〜10にしてください。');
@@ -401,7 +472,7 @@ function go(id){
 function view(id){
  const s=run.s,sc=s.scenes[id];app.innerHTML='';const main=layout(s);
  const hd=E('div','mut',`${s.title}　${SUPPORT[run.support||'mid']}　ひらめき ${run.hunch}　追及力 ${run.support==='low'?'？？':power()}`);main.append(hd);
- if(!sc.ending){const hb=E('div','btnrow');if(s.clues){const b=E('button','','手帳');b.onclick=book;hb.append(b)}const w=E('button','','メニュー');w.onclick=menu;hb.append(w);main.append(hb)}
+ if(!sc.ending){const hb=E('div','btnrow');if(s.clues){const b=E('button','',`手帳（${run.corder.length}）`);b.onclick=book;hb.append(b)}const w=E('button','','メニュー');w.onclick=menu;hb.append(w);main.append(hb)}
  const t=E('div','card');const bodyText=(id==='think'&&run.support==='low'&&(s.hint_low||HINT_LOW[s.id]))?(s.hint_low||HINT_LOW[s.id]):sc.text;bodyText.split('\n').forEach(p=>{const m=p.match(/^\?(\w+)(>=|<)(\d)\|(.*)$/);if(m){const v=run.flags[m[1]]||0;if(m[2]==='>='?v<+m[3]:v>=+m[3])return;p=m[4]}t.append(line(p))});main.append(t);
  if(sc.ending)return ending(id,sc.ending);
  let list=sc.choices||[];
@@ -477,7 +548,12 @@ function menu(){
 function book(){
  const s=run.s,c=s.clues,S=s.suspects||[],sel=[];
  const nm=v=>v>=0?charLabel(s,S[v]):'未設定';
- app.innerHTML='';const main=layout(s);main.append(E('h1','','手帳'),E('p','mut','2つ選んで食い違いを突き合わせられます。「関連」に人物を設定し、正しく結びつくと追及力が上がります。'+(run.support==='low'?'（ハードモード：追及力は表示されません）':'')));
+ app.innerHTML='';const main=layout(s);main.append(E('h1','','手帳'));
+ const guide=E('details','card');if(s.tutorial)guide.open=true;
+ const gs=E('summary','','助手から手帳画面の説明');gs.style.fontSize='1.05rem';guide.append(gs);
+ const gp=E('p','');gp.style.fontSize='1.05rem';gp.style.lineHeight='1.7';
+ gp.append('助手「所長、まずは手に入れた手がかりが',E('strong','','誰に関連するか'), 'をメモしてくださいね。そうすると、同じ人物なのに',E('strong','','矛盾する内容'),'が見えてくるかもしれません。そうしたら、2つ選んで',E('strong','','突き合わせ'),'してくださいね。最終的に、犯人を追い詰める時の',E('strong','','証拠'),'になりますよ。イージーモードだと、私からおすすめの関連者も表示しますよ。情報を整理すると、',E('strong','','新たな調査箇所'),'が出てくるかもしれませんしね」'+(run.support==='low'?'（ハードモード：追及力は表示されません）':''));
+ guide.append(gp);main.append(guide);
  const have=Object.keys(c).filter(k=>run.flags[k]);
  run.corder.filter(k=>have.includes(k)).concat(have.filter(k=>!run.corder.includes(k))).forEach(k=>{
   const x=c[k],st=run.flags[k]>1,d=E('div','card'),cb=E('input');cb.type='checkbox';
@@ -511,7 +587,7 @@ function ending(id,e){
  const s=run.s,cl=save.cleared[s.id]=save.cleared[s.id]||[];let note='';
  if(!cl.includes(id)){cl.push(id);if(e.kind!=='bad'){const g=e.kind==='true'?2:1;save.pts+=g;note=`成長ポイント +${g}（タイトル画面でステータスを上げられます）`}}
  clearRun();persist();const b=E('div','endbox'+(e.kind==='bad'?' bad':''));b.append(E('div','k','― エンディング ―'),E('div','tt',e.title),E('div','k',KIND[e.kind]));b.append(E('div','mut',`エンディング達成　${cl.length}/${Object.values(s.scenes).filter(x=>x.ending).length}`));if(note)b.append(E('div','mut',note));const miss=run.miss||0;if(e.kind!=='bad'&&miss===0){const nb=E('div','card');nb.style.textAlign='center';nb.append(E('div','','🏆'),E('strong','','ノーミスクリアおめでとう！'),E('div','mut','助手「所長、推理ミスなしです！　見事な推理でした！」'));b.append(nb)}else b.append(E('div','mut',`推理ミス　${miss}回`));b.append(E('div','mut',`モード：${SUPPORT[run.support||'mid']}`));app.append(b);
- const r=E('button','ch','もう一度この物語を遊ぶ');r.onclick=()=>supportSelect(s);
+ const r=E('button','ch','もう一度このシナリオを遊ぶ');r.onclick=()=>supportSelect(s);
  const h=E('button','ch pri','タイトルへ戻る');h.onclick=title;app.append(r,h);
 }
 save=normSave(ls('mq_save')||fresh());custom=ls('mq_stories')||[];title();
