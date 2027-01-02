@@ -328,7 +328,7 @@ const castEntry=(s,name)=>(s.cast||[]).find(x=>x.n===name||x.n.endsWith(' '+name
 const charLabel=(s,name)=>{const c=castEntry(s,name);const i=c?(s.cast||[]).indexOf(c):0;const e=(c&&c.e)||EMOJIS[Math.max(0,i)%EMOJIS.length];return c?`${e} ${name}（${c.r}）`:`${e} ${name}`};
 function sidePanel(s){const d=E('aside','sidecol card');d.append(E('strong','','登場人物'));(s.cast||[]).forEach((x,i)=>{const p=E('div','sidechar');p.append(E('div','',`${x.e||EMOJIS[i%EMOJIS.length]} ${x.n}（${x.r}）`),E('div','mut',x.d));d.append(p)});if(!(s.cast||[]).length)d.append(E('div','mut','登場人物の説明はありません。'));return d}
 function layout(s){const wrap=E('div','layout'),main=E('div','maincol');wrap.append(main,sidePanel(s));app.append(wrap);return main}
-const bgm=new Audio();bgm.loop=true;let bgmName='';
+const bgm=new Audio('logic-maze.mp3');bgm.loop=true;let bgmName='ロジック・メイズ（デフォルト）';
 function musicUI(parent){
  const d=E('details','card');d.append(E('summary','','🎵 音楽再生（自作曲など）'));
  const msg=E('p','mut',bgmName?`再生中／選択中：${bgmName}`:'音楽ファイルを選ぶと、物語の間も再生できます。ファイルは保存されません。');
@@ -504,7 +504,8 @@ function rules(back){
 }
 const HEROES=[{n:'探偵',r:'あなた（プレイヤーの分身）',d:'冷静沈着で論理的。事件も怪異も、不可思議な現象も、証言と物証の食い違いから解き明かす。'},{n:'助手',r:'探偵の相棒',d:'少しミーハーで雑学好き。軽妙なツッコミと、ふとしたヒントで探偵を支える。'}];
 const HK=['探偵','助手'];
-const hero=k=>{const h=(save.heroes||{})[k]||{};return{name:(h.name||'').trim()||k,img:/^data:image\/(jpeg|png|webp);base64,/.test(h.img||'')?h.img:''}};
+const HERO_DEFAULTS={'探偵':'ダイシー所長','助手':'ミス・テリーナ'};
+const HERO_DEFAULT_IMGS={'探偵':'dice-director-icon.jpg','助手':'miss-terina-icon.jpg'};const hero=k=>{const h=(save.heroes||{})[k]||{};return{name:(h.name||'').trim()||HERO_DEFAULTS[k]||k,img:/^data:image\/(jpeg|png|webp);base64,/.test(h.img||'')?h.img:(HERO_DEFAULT_IMGS[k]||'')}};
 function avatar(k,n){const h=hero(k);let a;if(h.img){a=E('img','av');a.src=h.img;a.alt=h.name}else{a=E('div','av',[...h.name][0]);a.style.fontSize=(n*.5)+'px'}a.style.width=a.style.height=n+'px';return a}
 function pic(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const n=160,c=document.createElement('canvas');c.width=c.height=n;const m=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,n,n);cb(c.toDataURL('image/jpeg',0.82))};im.onerror=()=>cb(null);im.src=r.result};r.onerror=()=>cb(null);r.readAsDataURL(file)}
 const setHero=(k,o)=>{save.heroes=save.heroes||{};save.heroes[k]=Object.assign(save.heroes[k]||{},o);persist()};
